@@ -28,7 +28,16 @@ final class ArsamClient
         private readonly int $connectTimeout = 5,
         private readonly int $retryTimes = 2,
         private readonly int $retrySleepMs = 300,
+        private readonly ?string $sandboxScenario = null,
     ) {}
+
+    /**
+     * Detect whether the configured API key targets the Sandbox environment.
+     */
+    public function isSandbox(): bool
+    {
+        return str_starts_with(trim($this->apiKey), 'arsam_sandbox_');
+    }
 
     /**
      * Return a new immutable client instance scoped to a specific business API key.
@@ -43,6 +52,25 @@ final class ArsamClient
             connectTimeout: $this->connectTimeout,
             retryTimes: $this->retryTimes,
             retrySleepMs: $this->retrySleepMs,
+            sandboxScenario: $this->sandboxScenario,
+        );
+    }
+
+    /**
+     * Return a new immutable client instance that sends X-Arsam-Sandbox-Scenario
+     * (honored by the API only for arsam_sandbox_ keys).
+     */
+    public function withScenario(string $scenario): self
+    {
+        return new self(
+            apiKey: $this->apiKey,
+            baseUrl: $this->baseUrl,
+            version: $this->version,
+            timeout: $this->timeout,
+            connectTimeout: $this->connectTimeout,
+            retryTimes: $this->retryTimes,
+            retrySleepMs: $this->retrySleepMs,
+            sandboxScenario: trim($scenario),
         );
     }
 
@@ -154,6 +182,11 @@ final class ArsamClient
             }
 
             $request = $request->withToken($this->apiKey);
+            if ($this->isSandbox() && $this->sandboxScenario !== null && $this->sandboxScenario !== '') {
+                $request = $request->withHeaders([
+                    'X-Arsam-Sandbox-Scenario' => $this->sandboxScenario,
+                ]);
+            }
         }
 
         // Only auto-retry safe requests (GET or POST with Idempotency-Key) to avoid duplicate billing.
